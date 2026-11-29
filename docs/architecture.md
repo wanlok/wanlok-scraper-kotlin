@@ -21,6 +21,7 @@ com.wanlok.scraper
 │   ├── TaskScheduler.kt   starts/stops the periodic job, exposes its running state
 │   ├── TaskWorker.kt      one run of the job: runs all the saved tasks
 │   ├── PageScraper.kt     loads a page in a WebView (runs its JavaScript) and reads the text of the matching elements, or the pagination links
+│   ├── AttributeSelector.kt  splits a trailing @attribute off a selector (no WebView, unit tested)
 │   ├── PageUrls.kt        works out the URL of every page of a list from its pagination links (no WebView, unit tested)
 │   └── TaskRunner.kt      scrapes each task's pages, saves one snapshot, logs the outcome
 ├── server

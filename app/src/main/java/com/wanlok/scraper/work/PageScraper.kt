@@ -124,27 +124,50 @@ object PageScraper {
 
     private suspend fun query(webView: WebView, dataSelector: DataSelector): List<ScrapedItem> {
         val container: String
+        val attribute: AttributeSelector?
         val fields: JSONObject?
         when (dataSelector) {
             is DataSelector.Text -> {
-                container = dataSelector.selector
+                attribute = AttributeSelector.parse(dataSelector.selector)
+                container = attribute.css
                 fields = null
             }
             is DataSelector.Fields -> {
+                attribute = null
                 container = dataSelector.container
-                fields = JSONObject(dataSelector.fields)
+                // Each field is { s: the CSS selector, a: the attribute to read, or null for the text }.
+                fields = JSONObject()
+                dataSelector.fields.forEach { (name, selector) ->
+                    val parsed = AttributeSelector.parse(selector)
+                    fields.put(
+                        name,
+                        JSONObject().put("s", parsed.css).put("a", parsed.attribute ?: JSONObject.NULL)
+                    )
+                }
             }
         }
+        val attributeName = attribute?.attribute?.let { JSONObject.quote(it) } ?: "null"
 
-        // Without fields each container gives its text; with fields each gives an object, with null
-        // for a field that isn't found inside it.
+        // Without fields each container gives its text, or its attribute if the selector ends with
+        // @name (a container without that attribute gives nothing). With fields each gives an
+        // object, with null for a field that isn't found inside it or has no such attribute.
         val result = evaluate(
             webView,
             """
             (function() {
                 var fields = ${fields ?: "null"};
+                var attr = $attributeName;
                 function text(node) {
                     return (node.textContent || '').replace(/\s+/g, ' ').trim();
+                }
+                // href and src are read as properties, which give the full URL even if the page
+                // wrote a relative one. Other attributes are read as written. Null if there is none.
+                function value(node, attr) {
+                    if (attr === null) return text(node);
+                    if (!node.hasAttribute(attr)) return null;
+                    var v = node[attr];
+                    return (attr === 'href' || attr === 'src') && typeof v === 'string'
+                        ? v : node.getAttribute(attr);
                 }
                 var nodes;
                 try {
@@ -155,14 +178,17 @@ object PageScraper {
                 var items = [];
                 for (var i = 0; i < nodes.length; i++) {
                     if (fields === null) {
-                        items.push(text(nodes[i]));
+                        var single = value(nodes[i], attr);
+                        if (single !== null) items.push(single);
                         continue;
                     }
                     var item = {};
                     for (var name in fields) {
                         try {
-                            var found = nodes[i].querySelector(fields[name]);
-                            item[name] = found ? text(found) : null;
+                            var s = fields[name].s;
+                            // An empty selector or :scope is the container itself.
+                            var found = (s === '' || s === ':scope') ? nodes[i] : nodes[i].querySelector(s);
+                            item[name] = found ? value(found, fields[name].a) : null;
                         } catch (e) {
                             return JSON.stringify({ invalidField: name });
                         }
