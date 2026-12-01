@@ -30,7 +30,7 @@ com.wanlok.scraper
 │   └── NetworkAddress.kt  the phone's local IPv4 address
 └── data
     ├── WLog.kt                one log: { date, status, content? }
-    ├── LogStatus.kt           STARTED, STOPPED, TASK_RUNNING, TASK_PAGES_FOUND, TASK_PAGE_COMPLETED, TASK_COMPLETED, TASK_FAILED or TASK_SKIPPED
+    ├── LogStatus.kt           STARTED, STOPPED, TASK_RUNNING, TASK_PAGES_FOUND, TASK_PAGE_COMPLETED, TASK_BROWSING, TASK_COMPLETED, TASK_FAILED or TASK_SKIPPED
     ├── LogRepository.kt       today's logs shown on screen, saved as JSON lines, one file per day; also reads, lists and deletes the files of other days
     ├── IpAddresses.kt         the phone's IPv4 addresses with their interface names
     ├── SettingsRepository.kt  saved settings (DataStore Preferences)

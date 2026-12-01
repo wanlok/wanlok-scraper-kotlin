@@ -130,7 +130,9 @@ object TaskRunner {
         for ((index, url) in urls.withIndex()) {
             if (index > 0) delay(PAGE_PAUSE_MS)
             val items = try {
-                PageScraper.scrape(context, url, task.dataSelector, browsed)
+                PageScraper.scrape(context, url, task.dataSelector, browsed) { progress ->
+                    LogRepository.append(context, LogStatus.TASK_BROWSING, "${task.name} $progress")
+                }
             } catch (e: ScrapeException) {
                 // With several pages, say which one failed.
                 throw if (urls.size > 1) ScrapeException("page ${index + 1}: ${e.message}") else e

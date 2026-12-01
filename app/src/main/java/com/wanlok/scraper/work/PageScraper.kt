@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 
 /** A page could not be scraped. The message is the reason shown in the log and the snapshot. */
@@ -72,19 +73,24 @@ object PageScraper {
     /** A `/select` that is not a valid selector. It fails the run, unlike a page that won't load. */
     private class InvalidFieldSelector(val field: String) : Exception()
 
+    /** What opening a browsed page gave: each `/select` read on it, and why it didn't load, if so. */
+    private class BrowsedPage(val values: Map<String, String?>, val error: String?)
+
     /**
      * What [dataSelector] describes, one item per matching element in page order. A field with
-     * `/browse` is read from the page its link points to (see [Browsed]). Throws [ScrapeException].
+     * `/browse` is read from the page its link points to (see [Browsed]), and [log] is told how
+     * that goes (progress, and pages that failed). Throws [ScrapeException].
      */
     suspend fun scrape(
         context: Context,
         url: String,
         dataSelector: DataSelector,
-        browsed: Browsed = Browsed()
+        browsed: Browsed = Browsed(),
+        log: (String) -> Unit = {}
     ): List<ScrapedItem> {
         val items = withPage(context, url) { webView -> waitForMatches(webView, dataSelector) }
         return if (dataSelector is DataSelector.Fields) {
-            resolveBrowses(context, items, dataSelector, browsed)
+            resolveBrowses(context, items, dataSelector, browsed, log)
         } else {
             items
         }
@@ -267,13 +273,16 @@ object PageScraper {
      * Fills in the fields with `/browse`. At this point such a field holds the URL its link gave (or
      * null). Each distinct URL is loaded once per run, at most [MAX_BROWSES] at a time, and every
      * `/select` that is needed from it is read from that one load. A field is null if it has no
-     * link, the page doesn't load or nothing matches. An invalid `/select` fails the run.
+     * link, the page doesn't load or nothing matches. An invalid `/select` fails the run. [log] gets
+     * the progress every 10 pages and after the last, and at the end how many did
+     * not load and how many had no match. The progress is just `done/total`.
      */
     private suspend fun resolveBrowses(
         context: Context,
         items: List<ScrapedItem>,
         dataSelector: DataSelector.Fields,
-        browsed: Browsed
+        browsed: Browsed,
+        log: (String) -> Unit
     ): List<ScrapedItem> {
         val browses = dataSelector.fields.mapNotNull { (name, field) ->
             (field as? FieldSelector.Browse)?.let { name to it }
@@ -293,17 +302,33 @@ object PageScraper {
             }
         }
 
+        val total = wanted.size
         val limit = Semaphore(MAX_BROWSES)
+        val finished = AtomicInteger()
         val read = try {
             coroutineScope {
                 wanted.map { (url, selects) ->
-                    async { limit.withPermit { url to readBrowsed(context, url, selects) } }
+                    async {
+                        limit.withPermit {
+                            val page = readBrowsed(context, url, selects)
+                            val count = finished.incrementAndGet()
+                            if (count % MAX_BROWSES == 0 || count == total) log("$count/$total")
+                            url to page
+                        }
+                    }
                 }.awaitAll()
             }
         } catch (e: InvalidFieldSelector) {
             throw ScrapeException("invalid selector for field ${e.field}")
         }
-        read.forEach { (url, values) -> browsed.pages.getOrPut(url) { HashMap() } += values }
+        read.forEach { (url, page) -> browsed.pages.getOrPut(url) { HashMap() } += page.values }
+
+        val failed = read.filter { it.second.error != null }
+        if (failed.isNotEmpty()) {
+            log("${failed.size} of ${pages(total)} did not load (${failed.first().second.error})")
+        }
+        val noMatch = read.count { (_, page) -> page.error == null && page.values.values.all { it == null } }
+        if (noMatch > 0) log("${pages(noMatch)} had no match")
 
         return items.map { item ->
             ScrapedItem.Fields(
@@ -315,20 +340,25 @@ object PageScraper {
         }
     }
 
+    private fun pages(number: Int) = if (number == 1) "1 page" else "$number pages"
+
     /** Loads [url] and reads each of [selects] (a selector, with a field that uses it) from it. */
     private suspend fun readBrowsed(
         context: Context,
         url: String,
         selects: Map<String, String>
-    ): Map<String, String?> = try {
-        withPage(context, url) { webView ->
-            selects.mapValues { (select, field) ->
-                pollUntilNotEmpty { listOfNotNull(queryFirst(webView, select, field)) }.firstOrNull()
-            }
-        }
+    ): BrowsedPage = try {
+        BrowsedPage(
+            withPage(context, url) { webView ->
+                selects.mapValues { (select, field) ->
+                    pollUntilNotEmpty { listOfNotNull(queryFirst(webView, select, field)) }.firstOrNull()
+                }
+            },
+            error = null
+        )
     } catch (e: ScrapeException) {
         // The page did not load. The fields that wanted it are null, and the rest of the run goes on.
-        selects.mapValues { null }
+        BrowsedPage(selects.mapValues { null }, error = e.message)
     }
 
     /**
