@@ -124,11 +124,13 @@ object TaskRunner {
             )
         }
 
+        // The pages that fields with /browse open are kept for the whole run, so one is opened once.
+        val browsed = PageScraper.Browsed()
         val data = ArrayList<ScrapedItem>()
         for ((index, url) in urls.withIndex()) {
             if (index > 0) delay(PAGE_PAUSE_MS)
             val items = try {
-                PageScraper.scrape(context, url, task.dataSelector)
+                PageScraper.scrape(context, url, task.dataSelector, browsed)
             } catch (e: ScrapeException) {
                 // With several pages, say which one failed.
                 throw if (urls.size > 1) ScrapeException("page ${index + 1}: ${e.message}") else e

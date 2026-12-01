@@ -37,7 +37,7 @@ com.wanlok.scraper
     ├── Task.kt                a scraping task: id, name, url, pageSelector (optional), dataSelector (text extraction only), scheduled (false = the periodic job skips it)
     ├── Scheduled.kt           reads the scheduled field of the API body (left out = true, not a boolean = error)
     ├── PageSelector.kt        how to find the pages of a list: pagination link selector -> page query parameter
-    ├── DataSelector.kt        what a task reads: one CSS selector, or a container with named fields
+    ├── DataSelector.kt        what a task reads: one CSS selector, or a container with named fields (each a selector, or /browse and /select to read the page a link leads to)
     ├── TaskRepository.kt      the saved tasks (tasks.json)
     ├── Snapshot.kt            what one run of a task produced: { date, status, data (a list of texts or of field objects) or error }
     ├── SnapshotRepository.kt  the snapshots of each task (snapshots/<id>.jsonl)
