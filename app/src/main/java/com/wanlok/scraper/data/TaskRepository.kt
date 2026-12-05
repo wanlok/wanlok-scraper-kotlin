@@ -38,6 +38,7 @@ object TaskRepository {
         name: String,
         url: String,
         pageSelector: PageSelector?,
+        skipPage1: Boolean,
         dataSelector: DataSelector,
         scheduled: Boolean
     ): Task {
@@ -47,6 +48,7 @@ object TaskRepository {
             name = name.trim(),
             url = url.trim(),
             pageSelector = pageSelector,
+            skipPage1 = skipPage1,
             dataSelector = dataSelector,
             scheduled = scheduled
         )
@@ -64,6 +66,7 @@ object TaskRepository {
         name: String,
         url: String,
         pageSelector: PageSelector?,
+        skipPage1: Boolean,
         dataSelector: DataSelector,
         scheduled: Boolean
     ): Task? {
@@ -75,6 +78,7 @@ object TaskRepository {
             name = name.trim(),
             url = url.trim(),
             pageSelector = pageSelector,
+            skipPage1 = skipPage1,
             dataSelector = dataSelector,
             scheduled = scheduled
         )
@@ -99,6 +103,7 @@ object TaskRepository {
         .put("name", task.name)
         .put("url", task.url)
         .apply { task.pageSelector?.let { put("page_selector", it.toJson()) } }
+        .put("skip_page_1", task.skipPage1)
         .put("data_selector", task.dataSelector.toJson())
         .put("scheduled", task.scheduled)
 
@@ -127,6 +132,7 @@ object TaskRepository {
                 } else {
                     null
                 },
+                skipPage1 = item.getBoolean("skip_page_1"),
                 dataSelector = DataSelector.fromJson(item.opt("data_selector")),
                 scheduled = item.getBoolean("scheduled")
             )

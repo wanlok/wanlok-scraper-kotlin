@@ -4,6 +4,7 @@ import android.content.Context
 import com.wanlok.scraper.data.DataSelector
 import com.wanlok.scraper.data.PageSelector
 import com.wanlok.scraper.data.Scheduled
+import com.wanlok.scraper.data.SkipPage1
 import com.wanlok.scraper.data.SnapshotRepository
 import com.wanlok.scraper.data.Task
 import com.wanlok.scraper.data.TaskRepository
@@ -50,7 +51,8 @@ fun Route.taskRoutes(context: Context) {
             }
         }
         val task = Task(
-            id.orEmpty(), input.name, input.url, input.pageSelector, input.dataSelector, input.scheduled
+            id.orEmpty(), input.name, input.url, input.pageSelector, input.skipPage1,
+            input.dataSelector, input.scheduled
         )
         val snapshot = if (id == null) {
             TaskRunner.runUnsaved(context, task)
@@ -66,7 +68,8 @@ fun Route.taskRoutes(context: Context) {
     }
 
     // Works out the URLs of all the pages of a list from its pagination links. Handy for testing a
-    // page_selector. Body: { "url": "...", "page_selector": { ".pagination a": "page" } }
+    // page_selector. Body: { "url": "...", "page_selector": { ".pagination a": "page" } }, with an
+    // optional "skip_page_1".
     post("/api/pages") {
         val body = try {
             JSONObject(call.receiveText())
@@ -82,9 +85,14 @@ fun Route.taskRoutes(context: Context) {
         } catch (e: IllegalArgumentException) {
             return@post call.respondError(e.message ?: "page_selector is not valid")
         }
+        val skipPage1 = try {
+            body.skipPage1()
+        } catch (e: IllegalArgumentException) {
+            return@post call.respondError(e.message ?: "skip_page_1 is not valid")
+        }
 
         try {
-            val pages = PageScraper.pageUrls(context, url, pageSelector)
+            val pages = PageScraper.pageUrls(context, url, pageSelector, skipPage1)
             call.respondText(
                 JSONObject().put("pages", JSONArray(pages)).toString(),
                 ContentType.Application.Json
@@ -144,7 +152,8 @@ fun Route.taskRoutes(context: Context) {
         post {
             val input = call.receiveTaskInput() ?: return@post
             val task = TaskRepository.add(
-                context, input.name, input.url, input.pageSelector, input.dataSelector, input.scheduled
+                context, input.name, input.url, input.pageSelector, input.skipPage1,
+                input.dataSelector, input.scheduled
             )
             call.respondText(
                 TaskRepository.toJson(task).toString(),
@@ -157,7 +166,8 @@ fun Route.taskRoutes(context: Context) {
             val input = call.receiveTaskInput() ?: return@put
             val id = call.parameters["id"].orEmpty()
             val task = TaskRepository.update(
-                context, id, input.name, input.url, input.pageSelector, input.dataSelector, input.scheduled
+                context, id, input.name, input.url, input.pageSelector, input.skipPage1,
+                input.dataSelector, input.scheduled
             )
             if (task != null) {
                 call.respondText(
@@ -186,9 +196,14 @@ private data class TaskInput(
     val name: String,
     val url: String,
     val pageSelector: PageSelector?,
+    val skipPage1: Boolean,
     val dataSelector: DataSelector,
     val scheduled: Boolean
 )
+
+/** skip_page_1 is optional and means true when left out (or null). */
+private fun JSONObject.skipPage1(): Boolean =
+    SkipPage1.fromJson(if (isNull("skip_page_1")) null else opt("skip_page_1"))
 
 /** Reads and validates a task from the request body. Responds 400 and returns null if invalid. */
 private suspend fun ApplicationCall.receiveTaskInput(): TaskInput? {
@@ -220,6 +235,12 @@ private suspend fun ApplicationCall.receiveTaskInput(): TaskInput? {
             return null
         }
     }
+    val skipPage1 = try {
+        body.skipPage1()
+    } catch (e: IllegalArgumentException) {
+        respondError(e.message ?: "skip_page_1 is not valid")
+        return null
+    }
     val dataSelector = try {
         DataSelector.fromJson(body.opt("data_selector"))
     } catch (e: IllegalArgumentException) {
@@ -235,7 +256,7 @@ private suspend fun ApplicationCall.receiveTaskInput(): TaskInput? {
     }
     // The id is only used by POST /api/run, to say which saved task the snapshot belongs to.
     val id = if (body.isNull("id")) null else body.optString("id")
-    return TaskInput(id, name, url, pageSelector, dataSelector, scheduled)
+    return TaskInput(id, name, url, pageSelector, skipPage1, dataSelector, scheduled)
 }
 
 /**

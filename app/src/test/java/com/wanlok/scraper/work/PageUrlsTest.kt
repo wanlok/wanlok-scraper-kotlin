@@ -11,7 +11,7 @@ class PageUrlsTest {
         // The links in the pagination bar of page 1: the active page is "#".
         val links = listOf("$base#", "$base?page=2", "$base?page=3", "$base?page=2", "$base?page=18")
 
-        val pages = PageUrls.build(base, "page", links)!!
+        val pages = PageUrls.build(base, "page", links, skipPage1 = true)!!
 
         assertEquals(18, pages.size)
         assertEquals(base, pages.first())
@@ -24,7 +24,7 @@ class PageUrlsTest {
         val base = "https://shop.pegasus.hk/categories/GPU"
         val links = listOf("$base?page=0", base, "$base?page=2", "$base?page=29", "$base?page=2")
 
-        val pages = PageUrls.build(base, "page", links)!!
+        val pages = PageUrls.build(base, "page", links, skipPage1 = true)!!
 
         assertEquals(29, pages.size)
         assertEquals(base, pages.first())
@@ -40,7 +40,7 @@ class PageUrlsTest {
             "https://shop.example.com/list?sort=price&page=5&lang=tc"
         )
 
-        val pages = PageUrls.build(start, "page", links)!!
+        val pages = PageUrls.build(start, "page", links, skipPage1 = true)!!
 
         assertEquals(
             listOf(
@@ -59,10 +59,10 @@ class PageUrlsTest {
         val start = "https://example.com/list"
         val links = listOf("https://example.com/list?page=9", "https://example.com/list?sp=4")
 
-        assertNull(PageUrls.build(start, "p", links))
+        assertNull(PageUrls.build(start, "p", links, skipPage1 = true))
         assertEquals(
             listOf(start, "https://example.com/list?sort=1&p=2", "https://example.com/list?sort=1&p=3"),
-            PageUrls.build(start, "p", listOf("https://example.com/list?sort=1&p=3"))
+            PageUrls.build(start, "p", listOf("https://example.com/list?sort=1&p=3"), skipPage1 = true)
         )
     }
 
@@ -71,14 +71,27 @@ class PageUrlsTest {
         val start = "https://example.com/list"
         val links = listOf("https://example.com/detail/73J108LA3", "https://example.com/list#")
 
-        assertNull(PageUrls.build(start, "page", links))
-        assertNull(PageUrls.build(start, "page", emptyList()))
+        assertNull(PageUrls.build(start, "page", links, skipPage1 = true))
+        assertNull(PageUrls.build(start, "page", emptyList(), skipPage1 = true))
+    }
+
+    @Test
+    fun notSkippingPageOne_startsAtPageOne() {
+        val start = "https://example.com/list"
+
+        assertEquals(
+            listOf(start, "$start?p=1", "$start?p=2"),
+            PageUrls.build(start, "p", listOf("$start?p=2"), skipPage1 = false)
+        )
     }
 
     @Test
     fun onlyPageOne_givesJustTheStartUrl() {
         val start = "https://example.com/list"
 
-        assertEquals(listOf(start), PageUrls.build(start, "page", listOf("$start?page=1")))
+        assertEquals(
+            listOf(start),
+            PageUrls.build(start, "page", listOf("$start?page=1"), skipPage1 = true)
+        )
     }
 }

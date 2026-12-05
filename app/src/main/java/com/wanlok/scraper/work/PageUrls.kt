@@ -13,9 +13,17 @@ object PageUrls {
      * parameter [param] with a number of 1 or more count; any other links, and `page=0`, are
      * ignored. The other parts of the link, such as other parameters, are kept.
      *
+     * With [skipPage1] false, for a site that numbers its pages from 0, the generated pages start
+     * at 1 instead of 2.
+     *
      * Returns null if no link has the parameter.
      */
-    fun build(startUrl: String, param: String, links: List<String>): List<String>? {
+    fun build(
+        startUrl: String,
+        param: String,
+        links: List<String>,
+        skipPage1: Boolean
+    ): List<String>? {
         val pattern = Regex("([?&])" + Regex.escape(param) + "=(\\d+)(?=&|$)")
 
         var prefix: String? = null
@@ -38,6 +46,6 @@ object PageUrls {
         }
         if (prefix == null) return null
 
-        return listOf(startUrl) + (2..last).map { "$prefix$it$suffix" }
+        return listOf(startUrl) + ((if (skipPage1) 2 else 1)..last).map { "$prefix$it$suffix" }
     }
 }

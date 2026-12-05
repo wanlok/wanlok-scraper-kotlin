@@ -113,7 +113,7 @@ object TaskRunner {
      * with a short pause between them.
      */
     private suspend fun scrapeAllPages(context: Context, task: Task): List<ScrapedItem> {
-        val urls = task.pageSelector?.let { PageScraper.pageUrls(context, task.url, it) }
+        val urls = task.pageSelector?.let { PageScraper.pageUrls(context, task.url, it, task.skipPage1) }
             ?: listOf(task.url)
 
         // Progress is only logged for a task with several pages. One page needs no progress.

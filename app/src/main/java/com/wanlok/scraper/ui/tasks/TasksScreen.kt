@@ -37,6 +37,7 @@ private val sampleTasks = List(20) { index ->
         name = "Task ${index + 1}",
         url = "https://example.com/page-${index + 1}",
         pageSelector = null,
+        skipPage1 = true,
         dataSelector = DataSelector.Text("h1.title"),
         scheduled = index % 5 != 0
     )
