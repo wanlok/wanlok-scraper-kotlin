@@ -6,7 +6,8 @@ package com.wanlok.scraper.data
  * A task with several pages also logs [TASK_PAGES_FOUND] once, when it knows how many pages there
  * are, and [TASK_PAGE_COMPLETED] after each page. A task with fields that browse a link also logs
  * [TASK_BROWSING] while it opens those pages: the progress, and how many failed. A task
- * that is not scheduled logs [TASK_SKIPPED] instead of running.
+ * that is not scheduled logs [TASK_SKIPPED] instead of running. A test of a page selector
+ * (POST /api/pages) logs [TASK_RUNNING], then [TASK_PAGES_FOUND] or [TASK_FAILED], with the URL.
  */
 enum class LogStatus {
     STARTED,

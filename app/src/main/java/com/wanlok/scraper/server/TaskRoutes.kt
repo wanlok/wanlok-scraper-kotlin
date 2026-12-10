@@ -2,6 +2,8 @@ package com.wanlok.scraper.server
 
 import android.content.Context
 import com.wanlok.scraper.data.DataSelector
+import com.wanlok.scraper.data.LogRepository
+import com.wanlok.scraper.data.LogStatus
 import com.wanlok.scraper.data.PageSelector
 import com.wanlok.scraper.data.Scheduled
 import com.wanlok.scraper.data.SkipPage1
@@ -91,14 +93,20 @@ fun Route.taskRoutes(context: Context) {
             return@post call.respondError(e.message ?: "skip_page_1 is not valid")
         }
 
+        // Logged like a run. There is no task name here, so the URL says which call it is.
+        LogRepository.append(context, LogStatus.TASK_RUNNING, url)
         try {
             val pages = PageScraper.pageUrls(context, url, pageSelector, skipPage1)
+            val count = if (pages.size == 1) "1 page" else "${pages.size} pages"
+            LogRepository.append(context, LogStatus.TASK_PAGES_FOUND, "$url: $count")
             call.respondText(
                 JSONObject().put("pages", JSONArray(pages)).toString(),
                 ContentType.Application.Json
             )
         } catch (e: ScrapeException) {
-            call.respondError(e.message ?: "could not read the page", HttpStatusCode.UnprocessableEntity)
+            val reason = e.message ?: "could not read the page"
+            LogRepository.append(context, LogStatus.TASK_FAILED, "$url: $reason")
+            call.respondError(reason, HttpStatusCode.UnprocessableEntity)
         }
     }
 
