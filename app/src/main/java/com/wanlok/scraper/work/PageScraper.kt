@@ -98,8 +98,8 @@ object PageScraper {
 
     /**
      * The URLs of all the pages of the list that starts at [url] (page 1), in order, worked out
-     * from the pagination links on that page. The pairs of [pageSelector] are handled in turn and
-     * their pages are joined, without duplicates. For [skipPage1] see [PageUrls.build]. Throws
+     * from the links that [pageSelector] matches on that page. The query parameter that holds the
+     * page number comes from [PageUrls.pageParams]. For [skipPage1] see [PageUrls.build]. Throws
      * [ScrapeException].
      */
     suspend fun pageUrls(
@@ -109,14 +109,17 @@ object PageScraper {
         skipPage1: Boolean
     ): List<String> =
         withPage(context, url) { webView ->
-            val pages = LinkedHashSet<String>()
-            for ((selector, param) in pageSelector.pairs) {
-                val links = pollUntilNotEmpty { queryLinks(webView, selector) }
-                if (links.isEmpty()) throw ScrapeException("page_selector matched nothing: $selector")
-                pages += PageUrls.build(url, param, links, skipPage1)
-                    ?: throw ScrapeException("no links with page parameter \"$param\"")
+            val selector = pageSelector.selector
+            val links = pollUntilNotEmpty { queryLinks(webView, selector) }
+            if (links.isEmpty()) throw ScrapeException("page_selector matched nothing: $selector")
+            val params = PageUrls.pageParams(links)
+            if (params.size > 1) {
+                throw ScrapeException(
+                    "can't tell which parameter is the page number: ${params.joinToString()}"
+                )
             }
-            pages.toList()
+            params.firstOrNull()?.let { PageUrls.build(url, it, links, skipPage1) }?.distinct()
+                ?: throw ScrapeException("no links with a page number")
         }
 
     /** Loads [url] in a WebView and runs [block] on the loaded page. Then destroys the WebView. */

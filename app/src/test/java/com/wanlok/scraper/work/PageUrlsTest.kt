@@ -86,6 +86,30 @@ class PageUrlsTest {
     }
 
     @Test
+    fun theParameterThatChangesIsThePageNumber() {
+        val base = "https://example.com/list?cat=5"
+
+        assertEquals(listOf("pg"), PageUrls.pageParams(listOf("$base&pg=2", "$base&pg=3#top")))
+    }
+
+    @Test
+    fun onATie_pageThenPIsPicked() {
+        val url = "https://example.com/list"
+
+        assertEquals(listOf("page"), PageUrls.pageParams(listOf("$url?cat=5&p=2&page=2")))
+        assertEquals(listOf("p"), PageUrls.pageParams(listOf("$url?cat=5&p=2")))
+        assertEquals(listOf("cat", "pg"), PageUrls.pageParams(listOf("$url?cat=5&pg=2")))
+    }
+
+    @Test
+    fun linksWithoutANumberedParameterHaveNone() {
+        val url = "https://example.com/list"
+        val links = listOf(url, "$url#", "$url?sort=price", "$url?page=0")
+
+        assertEquals(emptyList<String>(), PageUrls.pageParams(links))
+    }
+
+    @Test
     fun onlyPageOne_givesJustTheStartUrl() {
         val start = "https://example.com/list"
 

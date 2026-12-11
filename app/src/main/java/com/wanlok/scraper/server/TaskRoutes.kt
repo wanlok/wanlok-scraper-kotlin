@@ -70,7 +70,7 @@ fun Route.taskRoutes(context: Context) {
     }
 
     // Works out the URLs of all the pages of a list from its pagination links. Handy for testing a
-    // page_selector. Body: { "url": "...", "page_selector": { ".pagination a": "page" } }, with an
+    // page_selector. Body: { "url": "...", "page_selector": ".pagination a" }, with an
     // optional "skip_page_1".
     post("/api/pages") {
         val body = try {

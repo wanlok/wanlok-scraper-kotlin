@@ -4,18 +4,17 @@ import org.json.JSONObject
 
 /**
  * How to find the pages of a list that is spread over several pages. In JSON (the `page_selector`
- * property) it is an object with one or more pairs. The key is a CSS selector for the pagination
- * links, and the value is the name of the query parameter that holds the page number:
+ * property) it is a CSS selector for the pagination links:
  *
- *     "page_selector": { ".pagination a": "page" }
+ *     "page_selector": ".pagination a"
+ *
+ * The query parameter that holds the page number is worked out from the links it matches.
  */
-data class PageSelector(val pairs: Map<String, String>) {
-    /** The JSON value, the same as it was received. */
-    fun toJson(): JSONObject = JSONObject(pairs)
+data class PageSelector(val selector: String) {
+    /** The JSON value, a string. */
+    fun toJson(): String = selector
 
     companion object {
-        private const val FORMAT = "page_selector must be an object like { \".pagination a\": \"page\" }"
-
         /**
          * Reads the JSON value of `page_selector`. Throws [IllegalArgumentException] with a message
          * for the API user if it is not valid.
@@ -24,20 +23,11 @@ data class PageSelector(val pairs: Map<String, String>) {
             if (value == null || value == JSONObject.NULL) {
                 throw IllegalArgumentException("page_selector is required")
             }
-            val json = value as? JSONObject ?: throw IllegalArgumentException(FORMAT)
-            require(json.length() > 0) { FORMAT }
-
-            // The order the pairs are written in is the order of their pages.
-            val pairs = LinkedHashMap<String, String>()
-            for (selector in json.keys()) {
-                require(selector.isNotBlank()) { "a selector in page_selector must not be blank" }
-                val param = json.opt(selector) as? String
-                require(!param.isNullOrBlank()) {
-                    "the page parameter of \"$selector\" must be a non-blank string"
-                }
-                pairs[selector.trim()] = param.trim()
+            val selector = (value as? String)?.trim()
+            require(!selector.isNullOrEmpty()) {
+                "page_selector must be a CSS selector, like \".pagination a\""
             }
-            return PageSelector(pairs)
+            return PageSelector(selector)
         }
     }
 }

@@ -7,6 +7,32 @@ package com.wanlok.scraper.work
  * from one of the links, by changing the page number in it.
  */
 object PageUrls {
+    // A query parameter with a whole number as its value, such as ?page=2.
+    private val NUMBER_PARAM = Regex("[?&]([^=&]+)=(\\d+)(?=&|$)")
+
+    // Which name wins when several parameters could be the page number.
+    private val USUAL_NAMES = listOf("page", "p")
+
+    /**
+     * The query parameter of [links] that holds the page number: the one with the most different
+     * numbers of 1 or more, so a parameter that stays the same on every link loses. If several
+     * tie, `page` or else `p` is picked. Returns an empty list if no link has a numbered
+     * parameter, one name when it is clear which it is, and all the tied names when it isn't.
+     */
+    fun pageParams(links: List<String>): List<String> {
+        val numbers = LinkedHashMap<String, HashSet<Int>>()
+        for (link in links) {
+            for (match in NUMBER_PARAM.findAll(link.substringBefore('#'))) {
+                val number = match.groupValues[2].toIntOrNull() ?: continue
+                if (number >= 1) numbers.getOrPut(match.groupValues[1]) { HashSet() }.add(number)
+            }
+        }
+        val most = numbers.values.maxOfOrNull { it.size } ?: return emptyList()
+        val tied = numbers.filterValues { it.size == most }.keys.toList()
+        val usual = USUAL_NAMES.firstOrNull { it in tied }
+        return if (usual != null) listOf(usual) else tied
+    }
+
     /**
      * The URL of every page in order: [startUrl] as page 1, then page 2 up to the largest page
      * number found in [links] (as given by `a.href`, so absolute). Only links that have the query
